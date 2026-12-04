@@ -1,0 +1,129 @@
+name: Release
+
+# Releases publicos acontecem SOMENTE a partir da branch main.
+# Formas de disparar:
+#   1. Criar e enviar uma tag v* apontando para um commit da branch main:
+#        git checkout main && git tag v2.0.1 && git push origin v2.0.1
+#   2. Rodar manualmente em Actions -> Release -> Run workflow (selecionando a branch main).
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da versao a publicar (ex: v2.0.1)'
+        required: true
+        default: 'v2.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release (main only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce main-only release policy
+        id: meta
+        run: |
+          git fetch origin main:refs/remotes/origin/main
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+              echo "ERRO: Releases manuais so podem ser executados na branch 'main' (atual: ${{ github.ref }})." >&2
+              exit 1
+            fi
+            TAG="${{ inputs.tag }}"
+            if [[ ! "$TAG" =~ ^v[0-9] ]]; then
+              echo "ERRO: a tag deve comecar com 'v' seguido de numero (ex: v2.0.1)." >&2
+              exit 1
+            fi
+          else
+            TAG="${GITHUB_REF_NAME}"
+            if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+              echo "ERRO: a tag '${TAG}' nao pertence a branch 'main'. Releases sao permitidos apenas na branch 'main'!" >&2
+              exit 1
+            fi
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "==> Liberado para publicar release ${TAG} a partir da branch main."
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Qt 6 & build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ pkg-config qt6-base-dev
+
+      - name: Build binaries
+        run: ./install.sh --build-only
+
+      - name: Verify binaries
+        run: |
+          ./build/orion-install --version
+          ./build/orion-remove --version
+          QT_QPA_PLATFORM=offscreen ./build/orion-apps-manager --version
+
+      - name: Package release archive
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          PKG="orion-pkg-${TAG}-linux-x86_64"
+          STAGE="dist/${PKG}"
+          mkdir -p "${STAGE}/bin"
+
+          cp build/orion-install build/orion-remove build/orion-apps-manager "${STAGE}/bin/"
+          cp -r src desktop polkit mime assets "${STAGE}/"
+          cp install.sh uninstall.sh Makefile LICENSE README.md "${STAGE}/"
+
+          cat > "${STAGE}/install-prebuilt.sh" << 'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if [ "$(id -u)" -ne 0 ]; then
+              echo "ERRO: execute com sudo: sudo $0" >&2
+              exit 1
+          fi
+          DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+          install -Dm755 "${DIR}/bin/orion-install"      /usr/bin/orion-install
+          install -Dm755 "${DIR}/bin/orion-remove"       /usr/bin/orion-remove
+          install -Dm755 "${DIR}/bin/orion-apps-manager" /usr/bin/orion-apps-manager
+          mkdir -p /usr/local/bin /var/lib/orion-apps
+          ln -sfn /usr/bin/orion-install      /usr/local/bin/orion-install
+          ln -sfn /usr/bin/orion-remove       /usr/local/bin/orion-remove
+          ln -sfn /usr/bin/orion-apps-manager /usr/local/bin/orion-apps-manager
+          install -Dm644 "${DIR}/polkit/br.com.quarkapps.orion-pkg.policy" /usr/share/polkit-1/actions/br.com.quarkapps.orion-pkg.policy
+          install -Dm644 "${DIR}/desktop/orion-apps-manager.desktop" /usr/share/applications/orion-apps-manager.desktop
+          install -Dm644 "${DIR}/desktop/orion-install.desktop" /usr/share/applications/orion-install.desktop
+          install -Dm755 "${DIR}/desktop/orion-install-servicemenu.desktop" /usr/share/kio/servicemenus/orion-install.desktop
+          install -Dm644 "${DIR}/mime/orion-packages.xml" /usr/share/mime/packages/orion-packages.xml
+          install -Dm644 "${DIR}/mime/orion-aur.xml" /usr/share/mime/packages/orion-aur.xml
+          install -Dm644 "${DIR}/assets/orion-logo.png" /usr/share/pixmaps/orion-logo.png
+          install -Dm644 "${DIR}/assets/orion-logo-512.png" /usr/share/pixmaps/orion-logo-512.png
+          command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database /usr/share/applications 2>/dev/null || true
+          command -v update-mime-database >/dev/null 2>&1 && update-mime-database /usr/share/mime 2>/dev/null || true
+          echo "==> Orion Package Integrator instalado com sucesso!"
+          EOF
+          chmod +x "${STAGE}/install-prebuilt.sh"
+
+          mkdir -p release-assets
+          tar -C dist -czf "release-assets/${PKG}.tar.gz" "${PKG}"
+          (cd release-assets && sha256sum "${PKG}.tar.gz" > "${PKG}.tar.gz.sha256")
+          ls -lh release-assets/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Orion Package Integrator ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release-assets/*.tar.gz
+            release-assets/*.sha256

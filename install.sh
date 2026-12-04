@@ -46,7 +46,7 @@ if [ -d /opt/qt6/lib ]; then
     export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+${LD_LIBRARY_PATH}:}/opt/qt6/lib"
 fi
 
-if [ "$BUILD_ONLY" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+if [ "$BUILD_ONLY" -eq 0 ] && [ -z "$DESTDIR" ] && [ "$(id -u)" -ne 0 ]; then
     echo "ERRO: execute a instalacao com sudo: sudo $0" >&2
     echo "Dica: para apenas compilar sem instalar, use: $0 --build-only" >&2
     exit 1

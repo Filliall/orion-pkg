@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - orion-os
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Verify (Ubuntu x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Qt 6 & build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ pkg-config qt6-base-dev
+
+      - name: Build CLI + Qt 6 GUI
+        run: ./install.sh --build-only
+
+      - name: Verify compiled binaries
+        run: |
+          ./build/orion-install --version
+          ./build/orion-remove --version
+          QT_QPA_PLATFORM=offscreen ./build/orion-apps-manager --version
+
+      - name: Test Makefile CLI-only build
+        run: |
+          make clean
+          make cli
+          ./build/orion-install --version
+          ./build/orion-remove --version
+
+      - name: Test staged DESTDIR install
+        run: |
+          DESTDIR=/tmp/orion-pkg-stage ./install.sh
+          test -x /tmp/orion-pkg-stage/usr/bin/orion-install
+          test -x /tmp/orion-pkg-stage/usr/bin/orion-remove
+          test -x /tmp/orion-pkg-stage/usr/bin/orion-apps-manager
+          test -f /tmp/orion-pkg-stage/usr/share/polkit-1/actions/br.com.quarkapps.orion-pkg.policy
+          test -f /tmp/orion-pkg-stage/usr/share/applications/orion-apps-manager.desktop
+          test -f /tmp/orion-pkg-stage/usr/share/kio/servicemenus/orion-install.desktop
+          test -f /tmp/orion-pkg-stage/usr/share/pixmaps/orion-logo.png
