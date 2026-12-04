@@ -1,0 +1,16 @@
+# Build artifacts
+/build/
+*.o
+*.out
+
+# Compiled binaries in root
+/orion-install
+/orion-remove
+/orion-apps-manager
+
+# Editor / OS junk
+*~
+*.swp
+.DS_Store
+.vscode/
+.idea/

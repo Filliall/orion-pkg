@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-rpm;application/x-compressed-tar;application/x-xz-compressed-tar;application/x-bzip-compressed-tar;application/x-bzip2-compressed-tar;application/x-zstd-compressed-tar;application/x-tar;application/zip;application/x-7z-compressed;application/vnd.appimage;application/x-iso9660-appimage;
+Actions=orionInstallGui;orionInstallTerm;
+
+[Desktop Action orionInstallGui]
+Name=Install with Orion OS (orion-install)
+Name[pt_BR]=Instalar com Orion OS (orion-install)
+Name[pt]=Instalar com Orion OS (orion-install)
+Name[es]=Instalar con Orion OS (orion-install)
+Icon=orion-logo
+Exec=/usr/bin/orion-apps-manager --install %f
+
+[Desktop Action orionInstallTerm]
+Name=Install with Orion OS (Terminal)
+Name[pt_BR]=Instalar com Orion OS (Terminal)
+Name[pt]=Instalar com Orion OS (Terminal)
+Name[es]=Instalar con Orion OS (Terminal)
+Icon=utilities-terminal
+Exec=konsole --hold -e sudo /usr/bin/orion-install %f

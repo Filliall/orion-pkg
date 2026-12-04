@@ -1,0 +1,17 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Orion Apps Manager
+Name[pt_BR]=Gerenciador de Apps Orion
+Name[pt]=Gestor de Aplicações Orion
+Name[es]=Gestor de Aplicaciones Orion
+GenericName=Package Manager (orion-install / orion-remove)
+GenericName[pt_BR]=Gerenciador de Pacotes (orion-install / orion-remove)
+Comment=Install packages and remove apps installed with orion-install
+Comment[pt_BR]=Instale pacotes e remova por completo aplicativos instalados com o orion-install
+Exec=/usr/bin/orion-apps-manager
+Icon=orion-logo
+Terminal=false
+StartupNotify=true
+Categories=System;PackageManager;Settings;
+Keywords=orion-install;orion-remove;deb;rpm;appimage;remover;desinstalar;pacotes;
